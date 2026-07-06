@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+
+# Build / packaging output
+target/
+bin/
+obj/
+
+# Vagrant
+.vagrant/
+
+# Logs
+*.log
+
+# Generated benchmark artifacts (kept out of VCS; regenerate with the CLI)
+results/*.csv
+results/*.png
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# R / Julia / Octave scratch
+.Rhistory
+*.jl.cov
+*.jl.mem
+octave-workspace

@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polyglot-forecast"
+version = "0.1.0"
+description = "Leakage-free rolling-origin time-series forecasting benchmark, with a statistical routine ported across Python, R, Julia and Octave/MATLAB."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "xj16" }]
+keywords = ["forecasting", "time-series", "backtesting", "benchmark", "theil-sen"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "numpy>=1.23",
+    "pandas>=1.5",
+    "scikit-learn>=1.1",
+    "matplotlib>=3.6",
+]
+
+[project.optional-dependencies]
+stats = ["statsmodels>=0.13"]
+dev = ["pytest>=7", "statsmodels>=0.13"]
+
+[project.scripts]
+polyglot-forecast = "polyglot_forecast.benchmark:main"
+
+[project.urls]
+Homepage = "https://github.com/xj16/polyglot-forecast"
+Repository = "https://github.com/xj16/polyglot-forecast"
+
+[tool.setuptools]
+packages = ["polyglot_forecast", "polyglot_forecast.models"]
+
+[tool.setuptools.package-data]
+"polyglot_forecast" = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

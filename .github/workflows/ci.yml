@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    name: Python benchmark + tests
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+          pip install -e .
+
+      - name: Run Python-only test suite
+        # -k excludes the language-port matrix (R/Julia/Octave) which runs in
+        # the dedicated 'parity' job below with those interpreters installed.
+        run: pytest -q -k "not (R or Julia or Octave)"
+
+      - name: Run the benchmark end-to-end (smoke)
+        run: python -m polyglot_forecast.benchmark --horizon 6 --no-plot
+
+  parity:
+    name: Polyglot parity (Python | R | Julia | Octave)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy pytest
+          pip install -e .
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: "release"
+
+      - name: Set up Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1"
+
+      - name: Install Octave
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends octave
+
+      - name: Show interpreter versions
+        run: |
+          python --version
+          Rscript --version || true
+          julia --version || true
+          octave --version | head -n 1 || true
+
+      - name: Run cross-language parity tests
+        run: pytest -q tests/test_parity.py
+
+      - name: Manual four-way parity demo
+        run: |
+          echo "Python (library port):"
+          python parity/python/theil_sen.py parity/fixture.csv
+          echo "R:"
+          Rscript parity/r/theil_sen.R parity/fixture.csv
+          echo "Julia:"
+          julia parity/julia/theil_sen.jl parity/fixture.csv
+          echo "Octave:"
+          octave --quiet --norc parity/octave/theil_sen.m parity/fixture.csv
