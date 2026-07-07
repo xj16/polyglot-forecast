@@ -82,6 +82,7 @@ def test_python_port_parity():
     assert intercept == pytest.approx(ref_intercept, abs=TOL)
 
 
+@pytest.mark.polyglot
 @pytest.mark.parametrize(
     "exe,args,script",
     [

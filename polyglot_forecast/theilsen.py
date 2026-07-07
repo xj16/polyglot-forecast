@@ -15,8 +15,18 @@ Why Theil-Sen?
 * It doubles as a baseline forecaster: extrapolating the robust line gives the
   ``TheilSenForecaster`` used in the benchmark.
 
-The implementation deliberately avoids SciPy so that the Python version mirrors
-the plain-array logic used in the other three languages line for line.
+The library implementation here is **fully vectorised**: it forms every
+pairwise slope at once with an upper-triangular index (``np.triu_indices``)
+rather than a Python loop, so it is fast for the bundled series. This is
+``O(n^2)`` in both time and memory -- unavoidable for exact Theil-Sen, which is
+defined over all ``n(n-1)/2`` pairs. For the ~144-point benchmark series that
+is a few thousand slopes and instant; past a few thousand points you would
+switch to a *subsampled* Theil-Sen (a random sample of pairs), trading the
+exactness for linear memory. The readable, explicit nested-loop form that the
+R / Julia / Octave parity ports use lives in ``parity/`` -- keeping the loop
+there (where it reads clearly) and the vectorised form here (where it runs
+fast) is a deliberate readability-vs-speed split, and the parity test proves
+the two forms agree to 1e-9.
 """
 
 from __future__ import annotations
@@ -91,19 +101,18 @@ def theil_sen(
     if not (np.all(np.isfinite(x_arr)) and np.all(np.isfinite(y_arr))):
         raise ValueError("x and y must be finite")
 
-    # All pairwise slopes for i < j where x differs.
-    slopes = []
-    for i in range(n - 1):
-        dx = x_arr[i + 1 :] - x_arr[i]
-        dy = y_arr[i + 1 :] - y_arr[i]
-        mask = dx != 0.0
-        if np.any(mask):
-            slopes.append(dy[mask] / dx[mask])
-
-    if not slopes:
+    # All pairwise slopes for i < j, vectorised via the upper-triangular index.
+    # This forms the same set of slopes the explicit ``for i: for j>i`` loop in
+    # the parity ports produces, but in one broadcast -- O(n^2) memory, no
+    # Python-level loop. triu_indices(n, k=1) enumerates exactly the i<j pairs.
+    ii, jj = np.triu_indices(n, k=1)
+    dx = x_arr[jj] - x_arr[ii]
+    dy = y_arr[jj] - y_arr[ii]
+    mask = dx != 0.0
+    if not np.any(mask):
         raise ValueError("need at least two distinct x values")
 
-    all_slopes = np.concatenate(slopes)
+    all_slopes = dy[mask] / dx[mask]
     slope = _median(all_slopes)
     intercept = _median(y_arr - slope * x_arr)
     return TheilSenLine(slope=float(slope), intercept=float(intercept))

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "polyglot-forecast"
-version = "0.1.0"
+version = "0.2.0"
 description = "Leakage-free rolling-origin time-series forecasting benchmark, with a statistical routine ported across Python, R, Julia and Octave/MATLAB."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -25,7 +25,7 @@ dependencies = [
 
 [project.optional-dependencies]
 stats = ["statsmodels>=0.13"]
-dev = ["pytest>=7", "statsmodels>=0.13"]
+dev = ["pytest>=7", "pytest-cov>=4", "statsmodels>=0.13"]
 
 [project.scripts]
 polyglot-forecast = "polyglot_forecast.benchmark:main"
@@ -43,3 +43,20 @@ packages = ["polyglot_forecast", "polyglot_forecast.models"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+    "polyglot: cross-language port parity cases (need R / Julia / Octave installed)",
+]
+
+[tool.coverage.run]
+branch = true
+source = ["polyglot_forecast"]
+omit = ["*/benchmark.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]

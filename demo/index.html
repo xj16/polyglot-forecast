@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>polyglot-forecast · leakage-free backtest playground</title>
+<meta name="description" content="Watch leakage-free rolling-origin backtesting happen in your browser: pick a dataset, horizon and window, and see the leaderboard and forecast animate as the origin walks forward. Runs the real pure-Python core under Pyodide — no server." />
+<style>
+  :root{
+    --bg:#0e1420; --panel:#161f30; --panel2:#1d283c; --ink:#e8eef7; --muted:#9db0cc;
+    --line:#26344c; --accent:#4f8bf0; --accent2:#3ad1a8; --warn:#f0a94f; --bad:#ef6b73;
+    --grid:#22304a; --shadow:0 8px 30px rgba(0,0,0,.35);
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;line-height:1.5}
+  a{color:var(--accent)}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+  header.hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 20px;
+    border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:22px}
+  .hero h1{font-size:26px;margin:0;letter-spacing:-.3px}
+  .hero h1 .mono{font-family:var(--mono);color:var(--accent2)}
+  .hero p{margin:6px 0 0;color:var(--muted);max-width:640px;font-size:14.5px}
+  .badges{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .badge{font-size:11px;font-family:var(--mono);padding:4px 9px;border-radius:999px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+  .badge.ok{color:var(--accent2);border-color:#2c5a4a}
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:18px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px 16px 18px;box-shadow:var(--shadow)}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);
+    margin:0 0 14px;font-weight:600}
+  .ctl{margin-bottom:16px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);
+    margin-bottom:6px}
+  .ctl label b{color:var(--ink);font-family:var(--mono)}
+  select,input[type=range]{width:100%}
+  select{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:13px}
+  input[type=range]{accent-color:var(--accent);height:22px}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;background:var(--panel2);color:var(--muted);border:1px solid var(--line);
+    border-radius:8px;padding:7px;font-size:12.5px;font-family:var(--mono);cursor:pointer}
+  .seg button.on{background:var(--accent);color:#08101f;border-color:var(--accent);font-weight:600}
+  .run{display:flex;gap:8px;margin-top:6px}
+  .run button{flex:1;border:none;border-radius:9px;padding:11px;font-weight:600;font-size:13.5px;
+    cursor:pointer;font-family:var(--sans)}
+  #runBtn{background:var(--accent);color:#08101f}
+  #playBtn{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .plotwrap{position:relative}
+  svg{width:100%;height:auto;display:block;background:var(--panel2);border-radius:10px;
+    border:1px solid var(--line)}
+  .foot{color:var(--muted);font-size:12px;margin-top:10px;font-family:var(--mono)}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;margin-top:4px}
+  th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  tr.best td{color:var(--accent2)}
+  td .bar{display:inline-block;height:8px;background:var(--accent);border-radius:2px;
+    vertical-align:middle;margin-right:6px;opacity:.85}
+  .sig-yes{color:var(--accent2)} .sig-no{color:var(--muted)} .sig-worse{color:var(--bad)}
+  .tag{font-size:10px;padding:2px 6px;border-radius:5px;background:var(--panel2);border:1px solid var(--line)}
+  #status{font-family:var(--mono);font-size:12px;color:var(--warn);min-height:16px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);
+    font-family:var(--mono);margin-top:8px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .explain{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:14px;
+    border-top:1px solid var(--line);padding-top:12px}
+  .explain code{font-family:var(--mono);color:var(--accent2);font-size:11.5px}
+  .kpi{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 12px}
+  .kpi div{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 12px}
+  .kpi b{display:block;font-family:var(--mono);font-size:16px;color:var(--ink)}
+  .kpi small{color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1><span class="mono">polyglot-forecast</span> · backtest playground</h1>
+      <p>Watch <b>leakage-free rolling-origin backtesting</b> happen live. The origin walks
+      forward; each model is scored only on data it could not have seen. This runs the
+      <b>real pure-Python core under Pyodide</b> — no server, no network after load.</p>
+    </div>
+    <div class="badges">
+      <a class="badge" href="https://github.com/xj16/polyglot-forecast">GitHub ↗</a>
+      <span class="badge ok" id="pyBadge">booting Python…</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- controls -->
+    <aside class="panel">
+      <h2>Controls</h2>
+
+      <div class="ctl">
+        <label>Dataset</label>
+        <select id="dataset"></select>
+      </div>
+
+      <div class="ctl">
+        <label>Horizon <b id="horizonV">6</b></label>
+        <input type="range" id="horizon" min="1" max="18" value="6" />
+      </div>
+
+      <div class="ctl">
+        <label>Rolling step <b id="stepV">1</b></label>
+        <input type="range" id="step" min="1" max="12" value="1" />
+      </div>
+
+      <div class="ctl">
+        <label>Window</label>
+        <div class="seg" id="window">
+          <button data-v="expanding" class="on">expanding</button>
+          <button data-v="sliding">sliding</button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <label>Rank / plot by</label>
+        <select id="metric">
+          <option>MAE</option><option>RMSE</option><option>MAPE</option>
+          <option>sMAPE</option><option>MASE</option>
+        </select>
+      </div>
+
+      <div class="ctl">
+        <label><input type="checkbox" id="intervals" style="width:auto;margin-right:8px" checked />
+          90% conformal band</label>
+      </div>
+
+      <div class="run">
+        <button id="runBtn" disabled>Run backtest</button>
+        <button id="playBtn" disabled>▶ Walk</button>
+      </div>
+      <div id="status"></div>
+
+      <div class="explain">
+        Each fold trains on <code>y[:origin]</code> and is scored on
+        <code>y[origin:origin+h]</code>. A model <b>physically cannot</b> see the shaded future.
+        The <b>±</b> column is the per-fold std; the significance column paired-bootstraps each
+        model's per-fold loss against <code>SeasonalNaive</code>.
+      </div>
+    </aside>
+
+    <!-- viz -->
+    <section class="panel">
+      <h2>Forecast vs actual — origin walking forward</h2>
+      <div class="kpi">
+        <div><small>Fold</small><b id="kFold">–</b></div>
+        <div><small>Origin</small><b id="kOrigin">–</b></div>
+        <div><small>Train size</small><b id="kTrain">–</b></div>
+        <div><small>Best by metric</small><b id="kBest">–</b></div>
+      </div>
+      <div class="plotwrap">
+        <svg id="plot" viewBox="0 0 720 340" preserveAspectRatio="xMidYMid meet" aria-label="forecast plot"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:#9db0cc"></i>history (train)</span>
+        <span><i class="sw" style="background:#4f8bf0"></i>actual future</span>
+        <span><i class="sw" style="background:#3ad1a8"></i>forecast</span>
+        <span><i class="sw" style="background:rgba(58,209,168,.18)"></i>90% conformal band</span>
+        <span><i class="sw" style="background:rgba(240,169,79,.14)"></i>scored horizon</span>
+      </div>
+      <div class="foot" id="plotFoot">Pick settings and hit “Run backtest”, then “Walk” to animate the origin.</div>
+
+      <h2 style="margin-top:22px">Leaderboard</h2>
+      <div style="overflow-x:auto"><table id="board"><tbody></tbody></table></div>
+      <div class="foot" id="boardFoot"></div>
+    </section>
+  </div>
+</div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const status = t => { $("#status").textContent = t || ""; };
+
+let pyodide = null, DATASETS = null, PY = null, lastRun = null, timer = null;
+
+// --- load core.py + datasets.json (co-located static assets) ---
+async function loadAssets(){
+  const [coreTxt, dataTxt] = await Promise.all([
+    fetch("core.py").then(r=>r.text()),
+    fetch("datasets.json").then(r=>r.json())
+  ]);
+  return { coreTxt, data: dataTxt };
+}
+
+async function boot(){
+  status("loading Pyodide runtime…");
+  pyodide = await loadPyodide();
+  status("loading numpy…");
+  await pyodide.loadPackage("numpy");
+  const { coreTxt, data } = await loadAssets();
+  DATASETS = data;
+  pyodide.FS.writeFile("core.py", coreTxt);
+  PY = pyodide.pyimport("core");
+  // populate datasets
+  const sel = $("#dataset");
+  for(const k of Object.keys(DATASETS)){
+    const o = document.createElement("option");
+    o.value = k; o.textContent = `${k} (n=${DATASETS[k].values.length}, m=${DATASETS[k].seasonality})`;
+    sel.appendChild(o);
+  }
+  sel.value = "airline";
+  $("#pyBadge").textContent = "Python ready ✓";
+  $("#runBtn").disabled = false;
+  status("");
+  run();
+}
+
+// --- helpers ---
+function pickInitial(n, seas, h){
+  let v = Math.max(2*seas, Math.floor(n/3), 12);
+  v = Math.min(v, n - h - 1); v = Math.max(v, 2); return v;
+}
+
+function computeRun(){
+  const name = $("#dataset").value;
+  const ds = DATASETS[name];
+  const y = ds.values, seas = ds.seasonality;
+  const h = +$("#horizon").value, step = +$("#step").value;
+  const window = $("#window .on").dataset.v;
+  const n = y.length, initial = pickInitial(n, seas, h);
+  const wsize = initial;
+
+  const g = pyodide.globals;
+  g.set("_y", y);  // JS Array -> JsProxy; converted with .to_py() on the Python side
+  g.set("_seas", seas); g.set("_h", h); g.set("_step", step);
+  g.set("_win", window); g.set("_ws", wsize); g.set("_init", initial);
+  g.set("_want_iv", $("#intervals").checked);
+
+  const res = pyodide.runPython(`
+import json, numpy as np, core
+y = np.asarray(_y.to_py(), dtype=float)
+models = core.default_models(_seas)
+per, os_ = core.backtest(y, models, _h, _init, _step, _win, _ws, _seas)
+summ = core.summarize(per)
+base = "SeasonalNaive" if "SeasonalNaive" in per else ("Naive" if "Naive" in per else None)
+sig = core.significance_vs(per, base, "MAE") if base else {}
+iv = {}
+if _want_iv:
+    for nm, mk in (("Drift", core.Drift), ("TheilSen", core.TheilSen), ("LinReg", core.LinReg)):
+        try:
+            c = core.conformal(y, mk() if nm!="LinReg" else core.LinReg(max(2,_seas)),
+                               _h, _init, _step, _win, _ws, 0.1)
+            if c: iv[nm] = {"point": c[0], "lower": c[1], "upper": c[2]}
+        except Exception:
+            pass
+json.dumps({
+  "y": [float(v) for v in y], "seasonality": _seas, "initial": _init,
+  "per_model": per, "summary": summ, "sig": sig, "baseline": base,
+  "origins": [int(o) for o in os_], "intervals": iv, "horizon": _h, "window": _win,
+})
+  `);
+  return JSON.parse(res);
+}
+
+// --- leaderboard render ---
+function renderBoard(R){
+  const metric = $("#metric").value;
+  const rows = Object.entries(R.summary)
+    .filter(([,s]) => isFinite(s[metric]))
+    .sort((a,b)=> a[1][metric]-b[1][metric]);
+  const maxV = Math.max(...rows.map(([,s])=>s[metric]));
+  const mset = ["MAE","RMSE","MAPE","sMAPE","MASE"];
+  let html = "<thead><tr><th>model</th>";
+  for(const m of mset) html += `<th>${m}</th>`;
+  html += `<th>±${metric}</th><th>vs ${R.baseline||"—"}</th></tr></thead><tbody>`;
+  rows.forEach(([name,s],i)=>{
+    const barW = maxV>0 ? Math.round((s[metric]/maxV)*54) : 0;
+    html += `<tr class="${i===0?'best':''}"><td>${name}</td>`;
+    for(const m of mset){
+      const v = s[m];
+      html += `<td>${isFinite(v)?v.toFixed(m==="MASE"?3:2):"—"}</td>`;
+    }
+    html += `<td>${(s[metric+"_std"]??0).toFixed(2)}</td>`;
+    if(name===R.baseline){ html += `<td><span class="tag">baseline</span></td>`; }
+    else if(R.sig[name]){
+      const g = R.sig[name];
+      const cls = g.better ? "sig-yes" : (g.mean_diff<0 ? "sig-no" : "sig-worse");
+      const word = g.mean_diff<0 ? "better" : "worse";
+      const star = g.p_value<0.05 ? "★" : "";
+      html += `<td class="${cls}">${word} p=${g.p_value.toFixed(3)} ${star}</td>`;
+    } else html += "<td>—</td>";
+    html += "</tr>";
+  });
+  html += "</tbody>";
+  $("#board").innerHTML = html;
+  $("#kBest").textContent = rows.length ? rows[0][0] : "–";
+  $("#boardFoot").textContent =
+    `${R.origins.length} folds · h=${R.horizon} · ${R.window} window · ★ = significant at p<0.05 (paired bootstrap). Lower is better.`;
+}
+
+// --- SVG forecast plot for a chosen model + fold ---
+const P = {x0:46,y0:16,w:660,h:270}; // plot box inside 720x340
+function sc(y, ymin, ymax, xi, xmax){
+  const px = P.x0 + (xmax<=0?0:(xi/xmax))*P.w;
+  const py = P.y0 + (1-(y-ymin)/((ymax-ymin)||1))*P.h;
+  return [px,py];
+}
+function renderPlot(R, foldIdx){
+  const metric = $("#metric").value;
+  // choose the best model by current metric to display
+  const rows = Object.entries(R.summary).filter(([,s])=>isFinite(s[metric]))
+    .sort((a,b)=>a[1][metric]-b[1][metric]);
+  const model = rows.length ? rows[0][0] : Object.keys(R.per_model)[0];
+  const folds = R.per_model[model];
+  if(!folds || !folds.length){ return; }
+  foldIdx = Math.max(0, Math.min(foldIdx, folds.length-1));
+  const f = folds[foldIdx];
+  const y = R.y, origin = f.origin, h = f.y_true.length;
+  const end = origin + h;
+  // view window: show a trailing slice of history + the horizon
+  const histShown = Math.min(origin, Math.max(48, R.initial));
+  const start = origin - histShown;
+  const xs = []; for(let i=start;i<end;i++) xs.push(i);
+  const seg = y.slice(start, end);
+  let ymin = Math.min(...seg, ...f.y_pred), ymax = Math.max(...seg, ...f.y_pred);
+  const iv = R.intervals[model];
+  if(iv){ ymin = Math.min(ymin, ...iv.lower); ymax = Math.max(ymax, ...iv.upper); }
+  const pad = (ymax-ymin)*0.08 || 1; ymin-=pad; ymax+=pad;
+  const xmax = end-1-start;
+
+  const svg = $("#plot");
+  let s = "";
+  // gridlines
+  for(let g=0;g<=4;g++){
+    const gy = P.y0 + (g/4)*P.h;
+    s += `<line x1="${P.x0}" y1="${gy}" x2="${P.x0+P.w}" y2="${gy}" stroke="var(--grid)" stroke-width="1"/>`;
+    const val = (ymax-(g/4)*(ymax-ymin));
+    s += `<text x="${P.x0-6}" y="${gy+4}" fill="var(--muted)" font-size="10" text-anchor="end" font-family="var(--mono)">${val.toFixed(0)}</text>`;
+  }
+  // scored-horizon shading
+  const [sx] = sc(0, ymin, ymax, origin-start, xmax);
+  const [ex] = sc(0, ymin, ymax, end-1-start, xmax);
+  s += `<rect x="${sx}" y="${P.y0}" width="${ex-sx}" height="${P.h}" fill="rgba(240,169,79,.10)"/>`;
+  s += `<line x1="${sx}" y1="${P.y0}" x2="${sx}" y2="${P.y0+P.h}" stroke="var(--warn)" stroke-dasharray="4 3" stroke-width="1.2"/>`;
+  s += `<text x="${sx+4}" y="${P.y0+12}" fill="var(--warn)" font-size="10" font-family="var(--mono)">origin ${origin}</text>`;
+
+  // conformal band (over horizon)
+  if(iv){
+    let up="", lo="";
+    for(let k=0;k<h;k++){
+      const [x,yu]=sc(iv.upper[k],ymin,ymax, origin+k-start, xmax);
+      up += `${k?"L":"M"}${x.toFixed(1)},${yu.toFixed(1)}`;
+    }
+    for(let k=h-1;k>=0;k--){
+      const [x,yl]=sc(iv.lower[k],ymin,ymax, origin+k-start, xmax);
+      lo += `L${x.toFixed(1)},${yl.toFixed(1)}`;
+    }
+    s += `<path d="${up}${lo}Z" fill="rgba(58,209,168,.16)" stroke="none"/>`;
+  }
+
+  // history line
+  let hist="";
+  for(let i=start;i<origin;i++){
+    const [x,py]=sc(y[i],ymin,ymax, i-start, xmax);
+    hist += `${i===start?"M":"L"}${x.toFixed(1)},${py.toFixed(1)}`;
+  }
+  s += `<path d="${hist}" fill="none" stroke="#9db0cc" stroke-width="1.6"/>`;
+  // actual future
+  let act="";
+  for(let k=0;k<h;k++){
+    const idx=origin+k;
+    const [x,py]=sc(y[idx],ymin,ymax, idx-start, xmax);
+    act += `${k===0?"M":"L"}${x.toFixed(1)},${py.toFixed(1)}`;
+  }
+  // connect history end to first actual
+  const [hx,hy]=sc(y[origin-1],ymin,ymax, origin-1-start, xmax);
+  s += `<path d="M${hx.toFixed(1)},${hy.toFixed(1)} ${act.slice(1)}" fill="none" stroke="#4f8bf0" stroke-width="2"/>`;
+  for(let k=0;k<h;k++){const idx=origin+k;const [x,py]=sc(y[idx],ymin,ymax,idx-start,xmax);
+    s+=`<circle cx="${x.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6" fill="#4f8bf0"/>`;}
+  // forecast
+  let fc="";
+  for(let k=0;k<h;k++){
+    const [x,py]=sc(f.y_pred[k],ymin,ymax, origin+k-start, xmax);
+    fc += `${k===0?"M":"L"}${x.toFixed(1)},${py.toFixed(1)}`;
+  }
+  s += `<path d="M${hx.toFixed(1)},${hy.toFixed(1)} ${fc.slice(1)}" fill="none" stroke="#3ad1a8" stroke-width="2" stroke-dasharray="5 3"/>`;
+  for(let k=0;k<h;k++){const [x,py]=sc(f.y_pred[k],ymin,ymax,origin+k-start,xmax);
+    s+=`<circle cx="${x.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6" fill="#3ad1a8"/>`;}
+
+  svg.innerHTML = s;
+  $("#kFold").textContent = `${foldIdx+1}/${folds.length}`;
+  $("#kOrigin").textContent = origin;
+  $("#kTrain").textContent = f.train_size;
+  $("#plotFoot").textContent =
+    `${model}: MAE=${f.scores.MAE.toFixed(2)}  MASE=${isFinite(f.scores.MASE)?f.scores.MASE.toFixed(2):"—"} on this fold. Green (dashed) is the forecast; blue is what actually happened — the model never saw it.`;
+}
+
+// --- run + animate ---
+function run(){
+  if(!pyodide) return;
+  clearInterval(timer); timer=null; $("#playBtn").textContent="▶ Walk";
+  status("running backtest…");
+  $("#runBtn").disabled = true;
+  setTimeout(()=>{
+    try{
+      lastRun = computeRun();
+      renderBoard(lastRun);
+      renderPlot(lastRun, 0);
+      $("#playBtn").disabled = false;
+      status("");
+    }catch(e){ status("error: "+e.message); console.error(e); }
+    $("#runBtn").disabled = false;
+  }, 20);
+}
+
+function play(){
+  if(!lastRun) return;
+  const model = $("#kBest").textContent;
+  const folds = lastRun.per_model[model] || [];
+  if(timer){ clearInterval(timer); timer=null; $("#playBtn").textContent="▶ Walk"; return; }
+  let i = 0; $("#playBtn").textContent="⏸ Pause";
+  timer = setInterval(()=>{
+    renderPlot(lastRun, i);
+    i++;
+    if(i>=folds.length){ clearInterval(timer); timer=null; $("#playBtn").textContent="▶ Walk"; }
+  }, 240);
+}
+
+// --- wiring ---
+$("#horizon").addEventListener("input", e=>$("#horizonV").textContent=e.target.value);
+$("#step").addEventListener("input", e=>$("#stepV").textContent=e.target.value);
+$("#window").addEventListener("click", e=>{
+  if(e.target.tagName!=="BUTTON")return;
+  [...$("#window").children].forEach(b=>b.classList.remove("on"));
+  e.target.classList.add("on");
+});
+$("#metric").addEventListener("change", ()=>{ if(lastRun){renderBoard(lastRun);renderPlot(lastRun,0);} });
+$("#intervals").addEventListener("change", run);
+$("#runBtn").addEventListener("click", run);
+$("#playBtn").addEventListener("click", play);
+$("#dataset").addEventListener("change", run);
+
+window.addEventListener("load", ()=>{
+  if(typeof loadPyodide==="undefined"){ status("Pyodide failed to load (offline?)"); return; }
+  boot().catch(e=>{ status("boot error: "+e.message); console.error(e); });
+});
+</script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+</body>
+</html>

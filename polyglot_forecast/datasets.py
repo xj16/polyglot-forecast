@@ -101,6 +101,37 @@ def load_sunspots() -> Series:
     )
 
 
+def load_csv(path: str, seasonality: int = 1, name: str | None = None) -> Series:
+    """Load a user-supplied time series from a CSV file (bring-your-own data).
+
+    The file may have one column (values only) or several; the **last** column
+    is taken as the series values, matching the bundled-CSV convention. A
+    non-numeric header row is skipped automatically. This is what powers
+    ``python -m polyglot_forecast.benchmark --csv mydata.csv --seasonality 12``.
+
+    Parameters
+    ----------
+    path:
+        Path to a CSV file with at least one numeric value column.
+    seasonality:
+        The natural seasonal period of the series (12 for monthly-with-yearly
+        season, 4 for quarterly, 1 for none). Used by SeasonalNaive and to
+        scale MASE.
+    name:
+        Display name; defaults to the file's base name.
+    """
+    values = _read_single_column_csv(path)
+    if values.size == 0:
+        raise ValueError(f"no numeric values found in {path!r}")
+    display = name or os.path.splitext(os.path.basename(path))[0]
+    return Series(
+        name=display,
+        values=values,
+        seasonality=max(1, int(seasonality)),
+        description=f"User-supplied series from {os.path.basename(path)}.",
+    )
+
+
 _LOADERS = {
     "synthetic": load_synthetic,
     "airline": load_airline,

@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from polyglot_forecast import datasets
 
@@ -31,3 +32,27 @@ def test_synthetic_deterministic():
 def test_load_all():
     out = datasets.load_all()
     assert "airline" in out and "synthetic" in out and "sunspots" in out
+
+
+def test_load_csv_single_column(tmp_path):
+    p = tmp_path / "series.csv"
+    p.write_text("value\n10\n11\n12\n13\n")
+    s = datasets.load_csv(str(p), seasonality=4)
+    assert s.values.tolist() == [10.0, 11.0, 12.0, 13.0]
+    assert s.seasonality == 4
+    assert s.name == "series"
+
+
+def test_load_csv_takes_last_column(tmp_path):
+    p = tmp_path / "multi.csv"
+    p.write_text("date,value\n2020-01,100\n2020-02,120\n2020-03,130\n")
+    s = datasets.load_csv(str(p), seasonality=1, name="sales")
+    assert s.values.tolist() == [100.0, 120.0, 130.0]
+    assert s.name == "sales"
+
+
+def test_load_csv_empty_raises(tmp_path):
+    p = tmp_path / "empty.csv"
+    p.write_text("value\n")
+    with pytest.raises(ValueError):
+        datasets.load_csv(str(p))

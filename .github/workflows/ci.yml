@@ -21,21 +21,36 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest
+          pip install pytest pytest-cov
           pip install -e .
 
-      - name: Run Python-only test suite
-        # -k excludes the language-port matrix (R/Julia/Octave) which runs in
-        # the dedicated 'parity' job below with those interpreters installed.
-        run: pytest -q -k "not (R or Julia or Octave)"
+      - name: Run Python test suite with coverage
+        # -m "not polyglot" excludes only the R/Julia/Octave port cases (which
+        # run in the dedicated 'parity' job below with those interpreters
+        # installed). Everything else -- including the library + standalone
+        # Python parity checks -- runs here on both Python versions.
+        run: >
+          pytest -m "not polyglot"
+          --cov=polyglot_forecast --cov-branch
+          --cov-report=term-missing --cov-report=xml
+          --cov-fail-under=80
+
+      - name: Upload coverage artifact
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
 
       - name: Run the benchmark end-to-end (smoke)
-        run: python -m polyglot_forecast.benchmark --horizon 6 --no-plot
+        run: python -m polyglot_forecast.benchmark --horizon 6 --intervals --no-plot
 
   parity:
     name: Polyglot parity (Python | R | Julia | Octave)
@@ -47,6 +62,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
 
       - name: Install Python deps
         run: |
@@ -58,11 +74,18 @@ jobs:
         uses: r-lib/actions/setup-r@v2
         with:
           r-version: "release"
+          use-public-rspm: true
 
       - name: Set up Julia
         uses: julia-actions/setup-julia@v2
         with:
           version: "1"
+
+      - name: Cache apt archives (Octave)
+        uses: actions/cache@v4
+        with:
+          path: /var/cache/apt/archives
+          key: apt-octave-${{ runner.os }}
 
       - name: Install Octave
         run: |

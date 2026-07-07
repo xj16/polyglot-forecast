@@ -3,29 +3,48 @@
 The package exposes:
 
 * :mod:`polyglot_forecast.backtest` -- rolling-origin (expanding/sliding window)
-  backtesting that is guaranteed to never leak future information.
-* :mod:`polyglot_forecast.metrics`  -- standard point-forecast error metrics.
+  backtesting that is guaranteed to never leak future information, with per-fold
+  dispersion, a paired-bootstrap significance test, and split-conformal
+  prediction intervals.
+* :mod:`polyglot_forecast.metrics`  -- point + interval forecast error metrics.
 * :mod:`polyglot_forecast.models`   -- classical + ML forecasters behind one API.
 * :mod:`polyglot_forecast.datasets` -- small, bundled, open time series.
 * :mod:`polyglot_forecast.theilsen`  -- the reference statistical routine that is
   re-implemented identically in R, Julia and Octave/MATLAB (see ``parity/``).
 """
 
-from .backtest import RollingOriginBacktest, BacktestResult
-from .metrics import mae, rmse, mape, smape, mase
-from .theilsen import theil_sen, TheilSenLine
+from .backtest import (
+    BacktestResult,
+    RollingOriginBacktest,
+    conformal_intervals,
+)
+from .metrics import (
+    coverage,
+    interval_score,
+    mae,
+    mape,
+    mase,
+    pinball_loss,
+    rmse,
+    smape,
+)
+from .theilsen import TheilSenLine, theil_sen
 
 __all__ = [
     "RollingOriginBacktest",
     "BacktestResult",
+    "conformal_intervals",
     "mae",
     "rmse",
     "mape",
     "smape",
     "mase",
+    "pinball_loss",
+    "coverage",
+    "interval_score",
     "theil_sen",
     "TheilSenLine",
     "__version__",
 ]
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
